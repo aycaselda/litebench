@@ -75,15 +75,16 @@ class DataWindow(QFrame):
         self.anywhere.setToolTip(T('Filter any column'))
         self.anywhere.setAccessibleName(T('Filter any column'))
         self.anywhere.setFixedWidth(130)
-        self.add_button = button(T('New Record'), lambda: self.form(new=True), 'lead')
-        self.delete_button = button(T('Delete Record'), self.delete_records, 'quiet')
-        self.tools = toolbar(self.choice, self.anywhere, self.add_button, self.delete_button, button(T('Clear Filters'), self.clear_filters, 'quiet'), button(T('Find'), self.find.open, 'quiet', 'Ctrl+F'),
+        self.add_button = button(T('New Record'), lambda: self.form(new=True), 'lead', icon='plus')
+        self.delete_button = button(T('Delete Record'), self.delete_records, 'quiet', icon='trash')
+        self.clear_button = button(T('Clear Filters'), self.clear_filters, 'quiet', icon='close')
+        self.tools = toolbar(self.choice, self.anywhere, self.add_button, self.delete_button, button(T('Find'), self.find.open, 'quiet', 'Ctrl+F', icon='search'),
                              menu_button(T('Record'), [(T('Edit in form'), self.form), (T('Insert row of defaults'), lambda: self.insert({})), (T('Duplicate row'), self.duplicate), (T('Copy with column names'), lambda: self.copy('names')), (T('Copy as INSERT'), lambda: self.copy('insert')),
                                                        (T('Follow foreign key'), lambda: self.grid.cell and self.follow(*self.grid.cell)), (T('Show rows that refer to this'), self.referring)]),
                              menu_button(T('Column'), self._column_items()), menu_button(T('View'), self._view_items),
-                             menu_button(T('Save'), [(T('Rows as CSV'), lambda: self.export_all('csv')), (T('Rows as Excel'), lambda: self.export_all('xlsx')), (T('Rows as JSON'), lambda: self.export_all('json')), (T('Filter as view'), self.save_view)]),
+                             menu_button(T('Save'), [(T('Rows as CSV'), lambda: self.export_all('csv')), (T('Rows as Excel'), lambda: self.export_all('xlsx')), (T('Rows as JSON'), lambda: self.export_all('json')), (T('Filter as view'), self.save_view)]), self.clear_button,
                              button('', lambda: tab.close_window(self), 'quiet', T('Close this window'), 'closeData', 'close') if number > 1 else None)
-        self.nothing = label(T('There is no table yet. Create one in Database Structure.'), 'hint')
+        self.nothing = column(label(T('There is no table yet.')), row(button(T('Create Table'), lambda: (self.app.show_tab('structure'), self.app.tabs['structure'].table_dialog()), icon='plus'), 'stretch'), gap=10, margins=20)
         self.pages, self.range, self.hint = row(gap=4), label('', wrap=False), label('', 'hint', wrap=False)
         self.go = QSpinBox()
         self.go.setAccessibleName(T('Go to row'))
@@ -101,7 +102,6 @@ class DataWindow(QFrame):
             layout.addWidget(w)
         layout.addWidget(self.grid, 1)
         layout.addWidget(self.foot)
-        self.nothing.setMargin(20)
         Shortcut(self, 'Ctrl+F', self.find.open)
         Shortcut(self, 'F4', self.form)
         Shortcut(self, 'F3', self.find.go)
@@ -267,6 +267,7 @@ class DataWindow(QFrame):
         self.grid.setVisible(there)
         self.foot.setVisible(there)
         if not there:
+            self.clear_button.hide()
             self.page = None
             self.grid.set_columns([])
             self.grid.set_rows([])
@@ -276,6 +277,7 @@ class DataWindow(QFrame):
             self.tell_rows()
             return
         s = self.s
+        self.clear_button.setVisible(bool(s['anywhere'] or any(s['filters'].values())))
         if not self.app.attempt(self._read):
             known = {c.name for c in self.db.describe(self.table).columns}
             s['sort'], s['formats'] = [x for x in s['sort'] if x[0] in known], {}

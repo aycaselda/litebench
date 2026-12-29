@@ -222,12 +222,11 @@ class Structure(Tab):
         self.tree.itemActivated.connect(self._activated)
         Shortcut(self.tree, 'Delete', lambda: self.delete_button.isEnabled() and self.remove())
 
-        self.create_button = button(T('Create Table'), self.table_dialog, 'lead')
-        self.index_button = button(T('Create Index'), self.index_dialog, 'quiet')
-        self.modify_button = button(T('Modify'), self.modify, 'quiet')
-        self.browse_button = button(T('Browse Table'), self.browse, 'quiet')
-        self.delete_button = button(T('Delete'), self.remove, 'quiet')
-        self.tools = toolbar(self.create_button, self.index_button, menu_button(T('Create Other'), self._create_menu), self.modify_button, self.browse_button, self.delete_button, menu_button(T('View'), self._view_menu))
+        self.create_button = button(T('Create Table'), self.table_dialog, 'lead', icon='plus')
+        self.modify_button = button(T('Modify'), self.modify, 'quiet', icon='edit')
+        self.browse_button = button(T('Browse Table'), self.browse, 'quiet', icon='table')
+        self.delete_button = button(T('Delete'), self.remove, 'quiet', icon='trash')
+        self.tools = toolbar(self.create_button, menu_button(T('Create Other'), self._create_menu), self.modify_button, self.browse_button, self.delete_button, menu_button(T('View'), self._view_menu))
         self.tools.setAccessibleName(T('Structure'))
         self.detail = scroll(column())
         left = column(self.search, self.tree, gap=6, margins=(12, 12, 8, 8))
@@ -289,7 +288,6 @@ class Structure(Tab):
         o = self.object
         own = o is not None and o.schema == 'main' and not db.read_only
         self.create_button.setEnabled(not db.read_only)
-        self.index_button.setEnabled(not db.read_only and bool(self.own_tables()))
         self.modify_button.setEnabled(own and (self._is_plain_table(o) if o.type == 'table' else bool(o.sql)))
         self.browse_button.setEnabled(o is not None and o.type in ('table', 'view'))
         self.delete_button.setEnabled(own and o.name != 'sqlite_sequence')
@@ -463,7 +461,7 @@ class Structure(Tab):
 
     def _create_menu(self):
         free = not self.app.db.read_only
-        return [(T('View'), lambda: self.definition_dialog('view', None, NEW_VIEW), free), (T('Trigger'), lambda: self.definition_dialog('trigger', None, NEW_TRIGGER), free)]
+        return [(T('Index'), self.index_dialog, free and bool(self.own_tables())), (T('View'), lambda: self.definition_dialog('view', None, NEW_VIEW), free), (T('Trigger'), lambda: self.definition_dialog('trigger', None, NEW_TRIGGER), free)]
 
     def _view_menu(self):
         def counts():

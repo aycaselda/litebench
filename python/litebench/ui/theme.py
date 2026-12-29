@@ -1,5 +1,5 @@
 """Colors, fonts, icons and the style sheet. The look is the one of the web version: a black bar, stone, and one brick red."""
-from PySide6.QtCore import QByteArray, QRectF, Qt
+from PySide6.QtCore import QByteArray, QRectF, QSize, Qt
 from PySide6.QtGui import QColor, QFont, QFontDatabase, QGuiApplication, QIcon, QPainter, QPalette, QPixmap
 from PySide6.QtSvg import QSvgRenderer
 
@@ -9,9 +9,9 @@ FAMILY = 'Schibsted Grotesk'
 MONO = 'Consolas'
 BAR_INK, BAR_MUTE = '#f6f3ee', '#b9b2a8'        # text on the black bar, the same in both themes
 
-LIGHT = dict(stone='#e7e4df', panel='#ffffff', soft='#f4f2ee', ink='#14120f', mute='#655f57', line='#cfcac2', brick='#b8321a', on_brick='#ffffff',
+LIGHT = dict(rail='#d9d5ce', stone='#e7e4df', panel='#ffffff', soft='#f4f2ee', ink='#14120f', mute='#655f57', line='#cfcac2', brick='#b8321a', on_brick='#ffffff',
              bar='#14120f', pick='#f6ddd6', string='#2d6a3a', number='#7a4a00', blue='#1f6b9e', ochre='#a8740b', leaf='#3a7a4c', plum='#7b4b9c')
-DARK = dict(stone='#171513', panel='#211e1b', soft='#2a2622', ink='#f1ede6', mute='#a9a197', line='#3d3832', brick='#e8664b', on_brick='#171513',
+DARK = dict(rail='#2e2a26', stone='#171513', panel='#211e1b', soft='#2a2622', ink='#f1ede6', mute='#a9a197', line='#3d3832', brick='#e8664b', on_brick='#171513',
             bar='#0b0a09', pick='#4a2a21', string='#8cc795', number='#e0b063', blue='#6cb2e0', ochre='#e0b04a', leaf='#83c394', plum='#bf94dd')
 colors = dict(LIGHT)
 dark = False
@@ -32,6 +32,39 @@ _ICONS = {
     'restore': "<path d='M5.500 5.500v-2h7v7h-2'/><rect x='3.500' y='5.500' width='7' height='7'/>",
     'chart': "<path d='M3.500 13V8M8 13V3M12.500 13V6'/>",
     'check': "<path d='m3.500 8.500 3 3 6-7'/>",
+    'home': "<path d='M2.500 7.500 8 2.800l5.500 4.700M4 6.500v6.700h8V6.500M6.800 13.200V9.500h2.400v3.700'/>",
+    'structure': "<rect x='6' y='2' width='4' height='3.200' rx='.8'/><rect x='2' y='10.800' width='4' height='3.200' rx='.8'/><rect x='10' y='10.800' width='4' height='3.200' rx='.8'/><path d='M8 5.200V8M4 10.800V8h8v2.800'/>",
+    'table': "<rect x='2' y='3' width='12' height='10' rx='1.200'/><path d='M2 6.500h12M6.500 6.500V13M2 9.800h12'/>",
+    'sql': "<rect x='2' y='2.800' width='12' height='10.400' rx='1.200'/><path d='m4.800 6 2 2-2 2M8.500 10h3'/>",
+    'diagram': "<rect x='2' y='2.500' width='5' height='4' rx='.8'/><rect x='9' y='9.500' width='5' height='4' rx='.8'/><path d='M4.500 6.500v3a2 2 0 0 0 2 2H9'/>",
+    'ask': "<path d='M2.500 3h11v7.500H8L5 13.200V10.500H2.500Z'/><path d='M5.500 5.800h5M5.500 7.900h3'/>",
+    'steps': "<path d='M2 13h3.500V9.500H9V6h3.500V2.800H14'/>",
+    'review': "<path d='M5 3H3.500v10.500h9V3H11'/><rect x='5.500' y='1.800' width='5' height='2.400' rx='.8'/><path d='m5.800 9 1.600 1.600 3-3.300'/>",
+    'quality': "<path d='M8 1.800 13 3.700v4c0 3-2 5.300-5 6.500-3-1.200-5-3.500-5-6.500v-4Z'/><path d='m5.800 8 1.600 1.600 2.900-3.200'/>",
+    'compare': "<rect x='2' y='3' width='4.500' height='10' rx='.8'/><rect x='9.500' y='3' width='4.500' height='10' rx='.8'/><path d='M8 1.800v12.400'/>",
+    'practice': "<path d='M8 3.500 1.800 6.300 8 9.100l6.200-2.800ZM4.300 7.600v3.300c1 1 2.300 1.500 3.700 1.500s2.700-.5 3.700-1.500V7.600'/>",
+    'builder': "<path d='M2 4h12M4 8h8M6 12h4'/>",
+    'samples': "<rect x='2.500' y='2.500' width='11' height='11' rx='2'/><path d='M5.700 5.700h.01M10.300 5.700h.01M8 8h.01M5.700 10.300h.01M10.300 10.300h.01'/>",
+    'docs': "<path d='M4 1.800h5.500L12.500 5v9.200H4ZM9.300 1.800V5.200h3.200M6.200 8.300h4M6.200 11h4'/>",
+    'functions': "<path d='M10.500 2.500c-2-.3-2.700.6-3 2.500L6.300 11c-.3 1.900-1 2.800-3 2.500M4.500 6.500h5.200'/>",
+    'settings': "<path d='M2 4.500h6M11.500 4.500H14M2 11.500h2.500M8 11.500h6'/><circle cx='9.700' cy='4.500' r='1.700'/><circle cx='6.200' cy='11.500' r='1.700'/>",
+    'plus': "<path d='M8 3v10M3 8h10'/>",
+    'minus': "<path d='M3 8h10'/>",
+    'trash': "<path d='M2.800 4.500h10.400M6 4.500V2.800h4v1.700M4.200 4.500l.6 8.700h6.400l.6-8.700M6.800 7v3.800M9.200 7v3.800'/>",
+    'edit': "<path d='m3 13 .6-2.900L10.800 3l2.200 2.200-7.100 7.200ZM9.300 4.500l2.200 2.200'/>",
+    'play': "<path d='M5 3v10l8-5Z'/>",
+    'pause': "<path d='M5.500 3.500v9M10.500 3.500v9'/>",
+    'left': "<path d='M9.500 4.500 6 8l3.500 3.500'/>",
+    'line': "<path d='M5 3v10l6-5ZM13 3v10'/>",
+    'folder': "<path d='M2 12.700V3.300h4l1.500 1.900H14v7.500Z'/>",
+    'save': "<path d='M3 3h8l2 2v8H3ZM5.500 3v3.200h4.500V3M5 13V9h6v4'/>",
+    'arrange': "<rect x='2.500' y='2.500' width='4.200' height='4.200' rx='.6'/><rect x='9.300' y='2.500' width='4.200' height='4.200' rx='.6'/><rect x='2.500' y='9.300' width='4.200' height='4.200' rx='.6'/><rect x='9.300' y='9.300' width='4.200' height='4.200' rx='.6'/>",
+    'print': "<path d='M4.500 6V2.500h7V6M4.500 11.500h-2V6h11v5.500h-2'/><rect x='4.500' y='9.500' width='7' height='4'/>",
+    'history': "<path d='M2.800 5.500A5.800 5.800 0 1 1 2.200 8M2.500 2.500v3.200h3.200M8 5v3.300l2.200 1.400'/>",
+    'cell': "<rect x='2' y='4' width='12' height='8' rx='1.200'/><path d='M5 6.500v3'/>",
+    'log': "<path d='M5.500 4H14M5.500 8H14M5.500 12H14M2.200 4h.01M2.200 8h.01M2.200 12h.01'/>",
+    'summary': "<path d='M8 2.200A5.800 5.800 0 1 0 13.800 8H8Z'/><path d='M10.500 1.900a5.800 5.800 0 0 1 3.600 3.600h-3.600Z'/>",
+    'warning': "<path d='M8 2.500 14.200 13H1.800ZM8 6.500v3M8 11.200h.01'/>",
 }
 
 
@@ -39,9 +72,9 @@ def color(name):
     return QColor(colors[name])
 
 
-def _pixmap(name, tint, size, ratio=2):
+def _pixmap(name, tint, size, ratio=2, gap=0):
     svg = f"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='{tint}' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'>{_ICONS[name]}</svg>"
-    pixmap = QPixmap(size * ratio, size * ratio)
+    pixmap = QPixmap((size + gap) * ratio, size * ratio)
     pixmap.fill(Qt.transparent)
     painter = QPainter(pixmap)
     QSvgRenderer(QByteArray(svg.encode())).render(painter, QRectF(0, 0, size * ratio, size * ratio))
@@ -50,18 +83,33 @@ def _pixmap(name, tint, size, ratio=2):
     return pixmap
 
 
-def icon(name, tint=None, size=16):
-    """A line icon. tint is a color name of the theme or a color like '#fff'."""
+def icon(name, tint=None, size=16, gap=0):
+    """A line icon. tint is a color name of the theme or a color like '#fff'. gap: empty pixels at the right."""
     tint = colors.get(tint, tint) if tint else colors['ink']
-    out = QIcon(_pixmap(name, tint, size))
-    faded = QColor(tint)
-    faded.setAlphaF(.4)
-    out.addPixmap(_pixmap(name, faded.name(QColor.HexRgb), size) if faded.alphaF() == 1 else _faded(name, tint, size), QIcon.Disabled)
+    out = QIcon(_pixmap(name, tint, size, gap=gap))
+    out.addPixmap(_faded(name, tint, size, gap), QIcon.Disabled)
     return out
 
 
-def _faded(name, tint, size):
-    source = _pixmap(name, tint, size)
+def set_icon(widget, name, tint='ink', size=16):
+    """Gives a button an icon that retint() draws again when the colors of the theme change."""
+    widget.setProperty('iconName', name)
+    widget.setProperty('iconTint', tint)
+    widget.setProperty('iconPixels', size)
+    gap = 5 if widget.text() and widget.inherits('QPushButton') else 0     # Qt sets the text of a QPushButton too close to its icon
+    widget.setIcon(icon(name, tint, size, gap))
+    widget.setIconSize(QSize(size + gap, size))
+
+
+def retint(root):
+    from PySide6.QtWidgets import QAbstractButton
+    for b in root.findChildren(QAbstractButton):
+        if b.property('iconName'):
+            set_icon(b, b.property('iconName'), b.property('iconTint'), b.property('iconPixels'))
+
+
+def _faded(name, tint, size, gap):
+    source = _pixmap(name, tint, size, gap=gap)
     out = QPixmap(source.size())
     out.setDevicePixelRatio(source.devicePixelRatio())
     out.fill(Qt.transparent)
@@ -156,7 +204,7 @@ def _style(c):
     return f'''
 * {{ outline: 0; }}
 QToolTip {{ background: {c['ink']}; color: {c['panel']}; border: 0; padding: 4px 7px; }}
-#root, #footer, #tabs {{ background: {c['stone']}; }}
+#root, #footer, #rail, #railList, #dockTabs {{ background: {c['stone']}; }}
 #view, #dock, QDialog {{ background: {c['panel']}; }}
 QLabel {{ background: transparent; }}
 QLabel[role=hint] {{ color: {c['mute']}; font-size: 13px; }}
@@ -250,14 +298,23 @@ QProgressBar {{ border: 0; background: {c['line']}; border-radius: 3px; max-heig
 #header [kind=window] {{ border-radius: 0; min-width: 46px; max-width: 46px; min-height: 50px; padding: 0; border: 0; }}
 #header #closeWindow:hover {{ background: #c42b1c; }}
 
-#tabs QPushButton {{ background: transparent; border: 0; border-radius: 0; border-top: 3px solid transparent; color: {c['mute']}; font-size: 15px; padding: 0 14px; min-height: 32px; }}
-#tabs QPushButton:hover {{ color: {c['ink']}; }}
-#tabs QPushButton:focus {{ text-decoration: underline; }}
-#tabs QPushButton:checked {{ background: {c['panel']}; color: {c['ink']}; font-weight: 700; border-top: 3px solid {c['brick']}; border-top-left-radius: 5px; border-top-right-radius: 5px; }}
-#dockTabs {{ border-bottom: 1px solid {c['line']}; }}
-#dockTabs QPushButton {{ background: transparent; border: 0; border-bottom: 3px solid transparent; border-radius: 0; color: {c['mute']}; font-size: 13px; padding: 0 5px; min-height: 32px; }}
-#dockTabs QPushButton:hover {{ color: {c['ink']}; }} #dockTabs QPushButton:focus {{ text-decoration: underline; }}
-#dockTabs QPushButton:checked {{ color: {c['ink']}; font-weight: 700; border-bottom: 3px solid {c['brick']}; }}
+#rail QPushButton {{ background: transparent; border: 0; border-radius: 5px; color: {c['ink']}; font-size: 14px; text-align: left; padding: 0 10px; min-height: 30px; max-height: 30px; }}
+#rail QPushButton:hover {{ background: {c['rail']}; }}
+#rail QPushButton:focus {{ text-decoration: underline; }}
+#rail QPushButton:checked {{ background: {c['panel']}; font-weight: 700; }}
+#rail QPushButton:disabled {{ color: {c['mute']}; }}
+#rail[small=true] QPushButton {{ padding: 0; text-align: center; }}
+#rail QLabel {{ color: {c['mute']}; font-size: 12px; padding: 0 10px; }}
+#dockTabs QToolButton {{ background: transparent; border: 0; border-radius: 5px; color: {c['mute']}; font-size: 12px; padding: 5px 0; min-height: 34px; }}
+#dockTabs QToolButton:hover {{ background: {c['rail']}; color: {c['ink']}; }} #dockTabs QToolButton:focus {{ text-decoration: underline; }}
+#dockTabs QToolButton:checked {{ background: {c['panel']}; color: {c['ink']}; font-weight: 700; }}
+QPushButton[kind=line] {{ background: transparent; border: 0; border-radius: 5px; text-align: left; padding: 4px 8px; }}
+QPushButton[kind=line]:hover {{ background: {c['soft']}; }}
+QPushButton[kind=line]:focus {{ background: {c['soft']}; text-decoration: underline; }}
+QPushButton[kind=stage] {{ border-radius: 5px; padding: 6px 12px; min-height: 40px; text-align: left; }}
+QPushButton[kind=stage]:checked {{ background: {c['ink']}; color: {c['panel']}; border-color: {c['ink']}; font-weight: 400; }}
+QPushButton[kind=stage][past=true] {{ border-color: {c['mute']}; }}
+QPushButton[kind=segment] {{ min-height: 24px; padding: 0 10px; font-size: 13px; }}
 #toast {{ background: {c['ink']}; border-radius: 7px; }} #toast QLabel {{ color: {c['panel']}; }} #toast QPushButton {{ color: {c['panel']}; background: transparent; border: 0; }}
 #toast[error=true] {{ background: {c['brick']}; }} #toast[error=true] QLabel, #toast[error=true] QPushButton {{ color: {c['on_brick']}; }}
 #sessionBar {{ background: {c['panel']}; border-bottom: 1px solid {c['line']}; }}

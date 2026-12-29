@@ -1,12 +1,13 @@
 import pytest
-from litebench.core.database import Database
-from litebench.ui import structure
-from litebench.ui.structure import SECTION, Choice, split_constraints
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QCheckBox, QComboBox, QDialog, QLabel, QLineEdit, QPlainTextEdit, QPushButton, QTableWidget
 from ui import choose, click, close_window, find, in_dialog, open_window, wait
+
+from litebench.core.database import Database
+from litebench.ui import structure
+from litebench.ui.structure import SECTION, Choice, split_constraints
 
 
 @pytest.fixture
@@ -183,7 +184,7 @@ def test_create_and_modify_index(window):
         edit(d, 'Order of year', QComboBox).setCurrentIndex(1)
         edit(d, 'indexWhere').setText('year > 1900')
         click(d, 'Create')
-    in_dialog(act, lambda: click(tab, 'Create Index'))
+    in_dialog(act, lambda: choose(tab, 'Create Other', 'Index'))
     assert value(window, "SELECT sql FROM sqlite_master WHERE name = 'by_title'") == 'CREATE INDEX "by_title" ON "books" ("year" DESC, "title") WHERE year > 1900'
     assert tab.selected == ('index', 'by_title')
 
@@ -277,7 +278,7 @@ def test_read_only_and_empty(window):
     tab = window.tabs['structure']
     window.replace(lambda: Database(read_only=True))
     assert tab.selected is None and any(t.startswith('This database is empty.') for t in texts(tab.detail))
-    assert not any(find(tab, t).isEnabled() for t in ('Create Table', 'Create Index', 'Modify', 'Browse Table', 'Delete'))
+    assert not any(find(tab, t).isEnabled() for t in ('Create Table', 'Modify', 'Browse Table', 'Delete'))
 
 
 def test_state(window):

@@ -14,7 +14,7 @@ from . import theme
 from .app import Tab
 from .prefs import write_file
 from .structure import ask_printer
-from .widgets import Dialog, button, field, label, select, toolbar
+from .widgets import Dialog, button, column, field, label, menu_button, row, select, toolbar
 
 WIDTH, ROW, HEAD = 210, 22, 30
 
@@ -296,11 +296,9 @@ class Diagram(Tab):
         self.zoom, self.tables, self.items, self.relations, self.fresh = 1, [], {}, [], True
         self.scene = Scene(self)
         self.view = View(self, self.scene)
-        self.empty = label(T('There is no table yet.'), 'hint')
-        self.empty.setMargin(16)
-        self.empty.setAlignment(Qt.AlignLeft | Qt.AlignTop)
-        self.tools = toolbar(button(T('Zoom in'), lambda: self.scale(1.2), 'quiet', 'Ctrl++'), button(T('Zoom out'), lambda: self.scale(1 / 1.2), 'quiet', 'Ctrl+-'), button(T('Arrange'), self.arrange, 'quiet'),
-                             button(T('Save as SVG'), lambda: self.save('svg'), 'quiet'), button(T('Save as PNG'), lambda: self.save('png'), 'quiet'), button(T('Print'), self.print, 'quiet'))
+        self.empty = column(label(T('There is no table yet.')), row(button(T('Create Table'), lambda: (window.show_tab('structure'), window.tabs['structure'].table_dialog()), icon='plus'), 'stretch'), gap=10, margins=20, stretch=True)
+        self.tools = toolbar(button(T('Zoom in'), lambda: self.scale(1.2), 'quiet', 'Ctrl++', icon='plus'), button(T('Zoom out'), lambda: self.scale(1 / 1.2), 'quiet', 'Ctrl+-', icon='minus'), button(T('Arrange'), self.arrange, 'quiet', icon='arrange'),
+                             button(T('Print'), self.print, 'quiet', icon='print'), menu_button(T('Save'), [(T('Save as SVG'), lambda: self.save('svg')), (T('Save as PNG'), lambda: self.save('png'))], icon='save'))
         self.tools.setAccessibleName(T('Diagram'))
         self.picture_buttons = self.tools.children_
         foot = QWidget()

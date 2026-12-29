@@ -179,23 +179,14 @@ class Step(NamedTuple):
     text: str
 
 
-def tool_list(window):
-    """The list on the left of the Tools tab."""
-    tools = window.tabs['tools']
-    found = next(iter(getattr(tools, 'buttons', {}).values()), None)
-    while found and found.parentWidget() is not tools:      # from one entry up to the whole list
-        found = found.parentWidget()
-    return found or window.view
-
-
 def steps(window):
     return [
         Step(lambda: window.header, '', T('Files and changes'), T('Open, import and export files here. Your changes wait until you press Write Changes. Until then, Undo and Revert Changes take them back.')),
-        Step(lambda: window.tab_bar, '', T('The tabs'), T('Each tab is another way to look at the same database: its structure, its rows, your own SQL, a diagram. Alt+1 to Alt+6 switch between them.')),
+        Step(lambda: window.tab_bar, '', T('The menu'), T('Data shows the same database in different ways. Check finds mistakes and differences. Learn SQL has exercises and plays a query step by step.')),
         Step(lambda: window.view, 'browse', T('The work area'), T('The open tab fills this area. In Browse Data, double-click a cell to change it, or type under a column title to filter.')),
-        Step(lambda: window.dock, 'browse', T('The side panel'), T('Edit Cell shows the full value of the cell you select. The other tabs draw a chart, log the SQL, list the schema and show the history of your changes.')),
+        Step(lambda: window.dock.bar, 'browse', T('The side panel'), T('Opens a panel with the full value of the selected cell, a chart, the log of all SQL, the schema or the history of your changes. A second click closes it.')),
         Step(lambda: window.findChild(QWidget, 'footer'), 'browse', T('The status line'), T('The first words tell you whether changes are waiting to be written. After them come the number of tables and a few facts about the database.')),
-        Step(lambda: tool_list(window), 'tools', T('Tools and help'), T('Tools can review your changes, search every table, check data quality and teach you SQL. Keyboard shortcuts and this tour are in the Database menu.')),
+        Step(lambda: window.search, 'home', T('Search and help'), T('Ctrl+K finds every command, table and exercise. Keyboard shortcuts and this tour are in the Database menu.')),
     ]
 
 

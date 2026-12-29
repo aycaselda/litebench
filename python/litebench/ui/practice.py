@@ -18,7 +18,7 @@ from ..core import analysis, i18n, practice
 from ..core import practiceset as core
 from ..core.database import Database
 from ..core.i18n import T
-from ..core.sqltext import format_sql, ident
+from ..core.sqltext import format_sql, ident, split_statements
 from . import theme
 from .prefs import home, write_file
 from .widgets import ERRORS, Dialog, Flow, Shortcut, SqlColors, ask, button, check, column, confirm, copy_text, field, label, later, line_edit, plain_table, replace_children, row, scroll, select, separator, set_kind, sql_block
@@ -491,12 +491,20 @@ class Practice(QWidget):
                   T('{0}: questions', s.title) if s else T('Questions'), s.name if s else T('the sample library'),
                   T(' This set has one database, so answers are not tried on other rows.') if s and len(s.databases) < 2 else '')
         buttons = Flow(button(T('Check answer'), self.check, 'primary', 'Ctrl+Enter'), self.stop_button, reveal(T('Hint'), hint) if hint else None,
-                       reveal(T('Solution'), solution, saw) if solution else None, back, onward, over)
+                       reveal(T('Solution'), solution, saw) if solution else None, button(T('Step by Step'), self.steps, tip=T('Shows what each clause of your answer does')), back, onward, over)
         self.stop_button.hide()
         return [self._bar(), paragraph(about), self.count, self.list, separator(), label(f'{at + 1}. {exercise.title}', 'exercise'), paragraph(exercise.task),
                 rich(html.escape(T('Columns to show: ')) + bold(', '.join(exercise.columns))) if exercise.columns else None,
                 self._data(course) if s else Fold(T('Tables and columns'), lambda: column(*(rich(f'{bold(t)}: {html.escape(columns)}') for t, columns in practice.TABLES.items()), gap=4)),
                 self.input, buttons, hint, solution, self.message, self.out, self._hand_in(course) if s and not course.trial else None]
+
+    def steps(self):
+        """Plays the answer, right or wrong, on the data of the exercise."""
+        found = split_statements(self.input.toPlainText())
+        if found:
+            self.app.tabs['steps'].open(found[0].sql, self.desk.course.databases[0])
+        else:
+            self.say(T('Write an answer first.'), 'error')
 
     def _numbers(self, everything, p, at, move):
         """The count and one button for each exercise, grouped by level."""

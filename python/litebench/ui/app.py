@@ -1,4 +1,4 @@
-"""The window of the program: black bar, tabs, side panel and status line; opening, saving and encrypting files.
+"""The window of the program: black bar, menu on the left, side panel and status line; opening, saving and encrypting files.
 
 The other screens talk to it through these members: db, prefs, attempt(), toast(), changed(), show_tab(), open_table(), replace(),
 working() for long queries, dock for the side panel, and tabs['browse'] and the like for each other.
@@ -13,7 +13,7 @@ from pathlib import Path
 
 from PySide6.QtCore import QEvent, QEventLoop, QObject, QPoint, QProcess, Qt
 from PySide6.QtGui import QKeySequence, QShortcut
-from PySide6.QtWidgets import QApplication, QFileDialog, QFrame, QHBoxLayout, QLineEdit, QPlainTextEdit, QSpinBox, QSplitter, QStackedWidget, QTextEdit, QToolButton, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QApplication, QFileDialog, QHBoxLayout, QLineEdit, QPlainTextEdit, QSpinBox, QSplitter, QStackedWidget, QTextEdit, QToolButton, QVBoxLayout, QWidget
 
 from ..core import cipher, i18n
 from ..core.database import Database
@@ -21,7 +21,7 @@ from ..core.i18n import DATA, T
 from . import prefs as preferences
 from . import theme
 from .prefs import Prefs, write_file
-from .widgets import ERRORS, Dialog, Toast, ask, button, column, confirm, field, label, later, line_edit, menu_button, plain_table, row, select, set_kind, tab_button
+from .widgets import ERRORS, Dialog, Toast, ask, button, column, confirm, field, label, later, line_edit, menu_button, plain_table, row, scroll, select, set_kind
 
 DATABASES = '*.db *.sqlite *.sqlite3 *.db3 *.s3db *.sl3'
 
@@ -80,7 +80,7 @@ class Quiet(QObject):
 
 
 class Window(QWidget):
-    TABS = [('structure', 'Structure'), ('browse', 'Browse'), ('pragmas', 'Pragmas'), ('execute', 'Execute'), ('diagram', 'Diagram'), ('tools', 'Tools')]
+    TABS = [('home', 'Home'), ('structure', 'Structure'), ('browse', 'Browse'), ('execute', 'Execute'), ('diagram', 'Diagram'), ('steps', 'Steps'), ('pragmas', 'Pragmas'), ('tools', 'Tools')]
 
     def __init__(self, files=()):
         super().__init__()
@@ -103,7 +103,7 @@ class Window(QWidget):
         self._keys()
         self.setAcceptDrops(True)
         self._attached()
-        self.show_tab('structure')
+        self.show_tab('home')
         self.view.setFocus()
         QApplication.instance().styleHints().colorSchemeChanged.connect(lambda *_: self.prefs['theme'] or self._theme_changed())
         if self.session:
@@ -157,7 +157,7 @@ class Window(QWidget):
         self.revert_button = button(T('Revert Changes'), self.revert, name='revert')
         self.write_button = button(T('Write Changes'), self.write, name='write', tip='Ctrl+S')
         self.theme_button = button('', self.toggle_theme, name='theme')
-        self.panel_button = button('', lambda: self.show_panel(not self.prefs['panel']), name='panel', tip=T('Show or hide the side panel'))
+        self.panel_button = button('', lambda: self.show_panel(not self.prefs['sidePanel']), name='panel', tip=T('Show or hide the side panel'))
         self.undo_button.setAccessibleName(T('Undo'))
         self.redo_button.setAccessibleName(T('Redo'))
         self.panel_button.setAccessibleName(T('Side panel'))
@@ -182,29 +182,18 @@ class Window(QWidget):
                 b.setFocusPolicy(Qt.NoFocus)
                 bar.addWidget(b)
 
-        self.tab_bar = QWidget()
-        self.tab_bar.setObjectName('tabs')
-        self.tab_bar.setAttribute(Qt.WA_StyledBackground)
-        tabs = QHBoxLayout(self.tab_bar)
-        tabs.setContentsMargins(14, 8, 14, 0)
-        tabs.setSpacing(2)
         self.view = QStackedWidget()
         self.view.setObjectName('view')
-        self.tabs, self.tab_buttons = {}, {}
+        self.tabs = {}
         for name, cls in self.TABS:
             module = self._module(name)
             page = getattr(module, cls)(self) if module else Tab(self)
             page.id = name
             self.tabs[name] = page
             self.view.addWidget(page)
-            b = tab_button(page.title or cls, lambda name=name: self.show_tab(name))
-            b.setMinimumWidth(b.bold_width + 32)
-            self.tab_buttons[name] = b
-            tabs.addWidget(b)
-        tabs.addStretch(1)
+        self._rail()
 
-        dock = self._module('dock')
-        self.dock = dock.Dock(self) if dock else QFrame()
+        self.dock = importlib.import_module('litebench.ui.dock').Dock(self)
         self.dock.setObjectName('dock')
         self.body = QSplitter()
         self.body.setObjectName('body')
@@ -236,18 +225,94 @@ class Window(QWidget):
 
         middle = QWidget()
         around = QHBoxLayout(middle)
-        around.setContentsMargins(14, 0, 14, 0)
-        around.addWidget(self.body)
+        around.setContentsMargins(0, 0, 0, 0)
+        around.setSpacing(0)
+        around.addWidget(self.tab_bar)
+        around.addWidget(column(self.body, margins=(0, 12, 0, 0)), 1)
+        around.addWidget(self.dock.bar)
+        around.addSpacing(8)
         self.notices = QVBoxLayout()                        # the session notice stands here
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(0)
         layout.addWidget(self.header)
         layout.addLayout(self.notices)
-        layout.addWidget(self.tab_bar)
         layout.addWidget(middle, 1)
         layout.addWidget(footer)
         self._icons()
+
+    def _rail(self):
+        """The menu on the left. The pages of Tools stand in it like the tabs, because most of them are what the original program lacks."""
+        tools, self.tab_buttons = self.tabs['tools'], {}
+        icons = dict(home='home', structure='structure', browse='table', execute='sql', diagram='diagram', steps='steps', pragmas='settings')
+
+        def entry(name):
+            if name in tools.buttons:
+                b = tools.buttons[name]
+                theme.set_icon(b, {'search': 'search'}.get(name, name))
+            else:
+                b = self.tab_buttons[name] = button(self.tabs[name].title, lambda: self.show_tab(name), 'nav', name=f'tab-{name}', checkable=True)
+                theme.set_icon(b, icons[name])
+            b.whole = b.accessibleName()
+            return b
+        groups = [('', ['home']), (T('Data'), ['structure', 'browse', 'execute', 'diagram']), (T('Check'), ['review', 'quality', 'search', 'compare']), (T('Learn SQL'), ['steps', 'practice']),
+                  (T('More'), ['builder', 'samples', 'docs', 'functions', 'pragmas'])]
+        parts, self.rail_titles = [], []
+        for title, names in groups:
+            if title:
+                self.rail_titles.append(label(title, wrap=False))
+                parts += [6, self.rail_titles[-1]]
+            parts += [entry(n) for n in names if n in self.tabs or n in tools.buttons]
+        inside = QWidget()
+        inside.setObjectName('railList')
+        lines = QVBoxLayout(inside)
+        lines.setContentsMargins(8, 12, 8, 8)
+        lines.setSpacing(1)
+        for p in parts:
+            lines.addSpacing(p) if isinstance(p, int) else lines.addWidget(p)
+        lines.addStretch(1)
+        self.rail_button = button('', lambda: self.show_rail(not self.prefs['rail']), 'nav', name='railSize')
+        self.tab_bar = QWidget()
+        self.tab_bar.setObjectName('rail')
+        self.tab_bar.setAttribute(Qt.WA_StyledBackground)
+        self.tab_bar.setAccessibleName(T('Menu'))
+        self.rail_area = scroll(inside)
+        self.rail_area.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        whole = QVBoxLayout(self.tab_bar)
+        whole.setContentsMargins(0, 0, 0, 0)
+        whole.setSpacing(0)
+        whole.addWidget(self.rail_area, 1)
+        whole.addWidget(row(self.rail_button, margins=(8, 2, 8, 2)))
+        self.show_rail(self.prefs['rail'])
+
+    def show_rail(self, large):
+        """Icons with their names, or only the icons."""
+        if large != self.prefs['rail']:
+            self.prefs['rail'] = large
+            self.prefs.save()
+        set_kind(self.tab_bar, small=not large)
+        for t in self.rail_titles:
+            t.setText(t.text() if large else '')
+            t.setVisible(large)
+        everything = [*self.tab_buttons.values(), *self.tabs['tools'].buttons.values()]
+        for b in everything:
+            b.setText(b.whole if large else '')
+            b.setToolTip('' if large else b.whole)
+            theme.set_icon(b, b.property('iconName'), b.property('iconTint'))
+            set_kind(b)
+        self.rail_button.setText(T('Smaller menu') if large else '')
+        self.rail_button.setToolTip('' if large else T('Larger menu'))
+        self.rail_button.setAccessibleName(T('Smaller menu') if large else T('Larger menu'))
+        theme.set_icon(self.rail_button, 'left' if large else 'right', 'mute')
+        set_kind(self.rail_button)
+        self.tab_bar.setFixedWidth(max(180, max(b.fontMetrics().horizontalAdvance(b.whole) for b in everything) + 88) if large else 58)
+
+    def mark_rail(self):
+        tools = self.tabs['tools']
+        for n, b in [*self.tab_buttons.items(), *tools.buttons.items()]:
+            on = tools.current == n if self.tab is tools and n in tools.buttons else self.tab is self.tabs.get(n)
+            b.setChecked(on)
+            theme.set_icon(b, b.property('iconName'), 'brick' if on else 'ink')
 
     def _database_menu(self):
         def screen(module, fn, *args):
@@ -314,27 +379,30 @@ class Window(QWidget):
     def _theme_changed(self):
         theme.apply(QApplication.instance(), self.prefs['theme'], self.prefs)
         self._icons()
+        theme.retint(self)
+        self.mark_rail()
         self.changed(True)
 
     def show_panel(self, visible):
-        self.prefs['panel'] = visible
+        self.prefs['sidePanel'] = visible
         self.prefs.save()
         self._panel()
 
     def _panel(self):
         room = self.tab is not None and self.tab.needs_room
-        self.dock.setVisible(self.prefs['panel'] and not room)
+        self.dock.setVisible(self.prefs['sidePanel'] and not room)
+        self.dock.bar.setVisible(not room)
+        self.dock.mark()
         self.panel_button.setEnabled(not room)
 
     def show_tab(self, name):
         self.tab = self.tabs[name]
-        for n, b in self.tab_buttons.items():
-            b.setChecked(n == name)
+        self.mark_rail()
         self.view.setCurrentWidget(self.tab)
         if not self.tab.takes_focus:
             self.tab.setFocus()                             # otherwise Qt puts it on the first button
         self._panel()
-        if name not in ('browse', 'execute') and hasattr(self.dock, 'set_cell'):
+        if name not in ('browse', 'execute'):
             self.dock.set_cell(None)
         self.tab.refresh()
 
@@ -524,8 +592,7 @@ class Window(QWidget):
         """The window follows the new database."""
         if self.session:
             self.session.linked()
-        if hasattr(self.dock, 'add_log'):
-            self.db.on_log = self.dock.add_log
+        self.db.on_log = self.dock.add_log
         self.status()
 
     def replace(self, make, path=None, password='', settings=None):
@@ -609,12 +676,14 @@ class Window(QWidget):
         return cipher.encrypt(self.db.with_reserve(self.cipher.reserve, self.cipher.page_size), self.password, self.cipher)
 
     def write(self):
-        if self.db.read_only or not self.attempt(self.db.commit):
+        if self.db.read_only:
             return
-        self.changed(True)
         if not self.path:
             self.save_as()
             return
+        if not self.attempt(self.db.commit):
+            return
+        self.changed(True)
         try:
             write_file(self.path, self.file_bytes())
             self.db.unsaved = False
@@ -632,10 +701,10 @@ class Window(QWidget):
         self.status()
 
     def save_as(self):
-        if not self.attempt(self.db.commit):
-            return
         path, _ = QFileDialog.getSaveFileName(self, T('Save database as'), str(self.path or self.db.name), f"{T('SQLite databases')} ({DATABASES});;{T('All files')} (*)")
-        if path:
+        if not path:                                        # cancelled: the pending changes and their Undo stay
+            return
+        if self.attempt(self.db.commit):
             def run():
                 write_file(path, self.file_bytes())
                 self.path, self.db.name, self.db.unsaved = Path(path).resolve(), Path(path).name, False
@@ -735,7 +804,7 @@ class Window(QWidget):
             self.toast(T('The next Write Changes saves an encrypted file.') if self.password else T('The next Write Changes saves a plain file.'))
 
     def help(self):
-        keys = [('Ctrl+K', T('Search commands, tables and exercises')), ('Ctrl+S', T('Write changes')), ('Ctrl+Z, Ctrl+Y', T('Undo, redo (outside text fields)')), ('Alt+1 to Alt+6', T('Change tab')), ('Ctrl+Enter, F5', T('Execute SQL')), ('Shift+F5', T('Execute the current statement')),
+        keys = [('Ctrl+K', T('Search commands, tables and exercises')), ('Ctrl+S', T('Write changes')), ('Ctrl+Z, Ctrl+Y', T('Undo, redo (outside text fields)')), ('Alt+1 to Alt+8', T('Change tab')), ('Ctrl+Enter, F5', T('Execute SQL')), ('Shift+F5', T('Execute the current statement')),
                 ('Ctrl+Space', T('Suggest words')), ('Ctrl+/', T('Comment or uncomment lines')), ('Ctrl+F, F3', T('Find, find next')), (T('Arrows, Shift+arrows'), T('Move, select cells')), (T('Enter or typing'), T('Edit the cell')), ('F4', T('Edit the record in a form')),
                 (T('Delete'), T('Set cells to NULL')), ('Ctrl+C, Ctrl+V', T('Copy and paste cells, also from Excel')), (T('Ctrl+click on a foreign key'), T('Go to the row it refers to')), (T('Ctrl+click on a title'), T('Sort by several columns')), ('Ctrl+O', T('Open a database')), ('Ctrl+Shift+S', T('Save as')), ('F11', T('Full screen'))]
         ask(self, T('Keyboard shortcuts'), plain_table([T('Keys'), T('Action')], keys), ok=T('Done'), cancel=False)

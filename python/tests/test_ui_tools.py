@@ -3,12 +3,13 @@ import re
 
 import pytest
 import ui
+from PySide6.QtCore import QTimer
+from PySide6.QtWidgets import QApplication, QCheckBox, QComboBox, QLabel, QLineEdit, QPlainTextEdit, QSpinBox, QTableWidget
+
 from litebench.core.database import Database
 from litebench.core.sqltext import split_statements
 from litebench.ui import files, tools
 from litebench.ui.files import Details
-from PySide6.QtCore import QTimer
-from PySide6.QtWidgets import QApplication, QCheckBox, QComboBox, QLabel, QLineEdit, QPlainTextEdit, QSpinBox, QTableWidget
 
 
 @pytest.fixture
@@ -54,7 +55,7 @@ def run(window, sql):
 def test_every_page_opens_and_hides_the_side_panel(window, tab):
     assert not window.dock.isVisible()
     for name, title in tab.LIST:
-        ui.click(tab, title)
+        ui.click(window.tab_bar, title)
         assert tab.current == name and tab.buttons[name].isChecked()
         ui.shot(window, f'tools-{name}')
     window.show_tab('structure')

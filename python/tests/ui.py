@@ -12,18 +12,21 @@ from PySide6.QtTest import QTest  # noqa: E402
 from PySide6.QtWidgets import QAbstractButton, QApplication, QToolButton  # noqa: E402
 
 
-def open_window(files=(), **settings):
-    """settings: values of prefs.DEFAULTS. The welcome dialog is off unless welcomed=False is given."""
+def open_window(files=(), start='structure', **settings):
+    """settings: values of prefs.DEFAULTS. The welcome dialog is off unless welcomed=False is given.
+    The side panel is open, and start names the first tab, because most tests are about one tab; None: as the program starts."""
     import json
     home = settings.pop('home', None) or tempfile.mkdtemp(prefix='litebench-test-')
     os.environ['LITEBENCH_HOME'] = str(home)
     path = Path(home) / 'settings.json'
     if not path.exists():
-        path.write_text(json.dumps({'theme': 'light', 'welcomed': True, **settings}), encoding='utf-8')
+        path.write_text(json.dumps({'theme': 'light', 'welcomed': True, 'sidePanel': True, **settings}), encoding='utf-8')
     from litebench.ui import app
     _, window = app.create(['litebench'], files)
     window.resize(1360, 860)
     window.show()
+    if window.tab.id == 'home' and start:
+        window.show_tab(start)
     wait(50)
     return window
 

@@ -3,12 +3,13 @@ import random
 
 import pytest
 import ui
-from litebench.core.database import Database
-from litebench.ui import prefs, welcome
-from litebench.ui.welcome import Box, place
 from PySide6.QtCore import QPoint, Qt
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QLabel, QWidget
+
+from litebench.core.database import Database
+from litebench.ui import prefs, welcome
+from litebench.ui.welcome import Box, place
 
 CARD, DESK = (310, 200), (1360, 820)
 
@@ -90,7 +91,7 @@ def test_answers_of_the_dialog(window, monkeypatch):
 
 
 def test_tour_through_all_steps(window):
-    window.prefs['panel'] = False
+    window.prefs['sidePanel'] = False
     window.show_tab('structure')
     t = welcome.tour(window)
     ui.wait()
@@ -105,7 +106,7 @@ def test_tour_through_all_steps(window):
         assert abs(max(0, corner.x() - 3) - t.hole.x) < 2 and t.count.text() == f'Step {i + 1} of 6'
         assert QApplication.focusWidget() is t.next
         QTest.keyClick(t.next, Qt.Key_Right)
-    assert names == ['Files and changes', 'The tabs', 'The work area', 'The side panel', 'The status line', 'Tools and help']
+    assert names == ['Files and changes', 'The menu', 'The work area', 'The side panel', 'The status line', 'Search and help']
     ui.wait()
     assert window.tab.id == 'structure' and window.dock.isHidden() and not window.findChildren(welcome.Tour)
 
@@ -121,13 +122,13 @@ def test_tour_with_the_keyboard(window):
     for _ in range(5):                                      # Tab never leaves the card
         QTest.keyClick(QApplication.focusWidget(), Qt.Key_Tab)
         assert t.card.isAncestorOf(QApplication.focusWidget())
-    QTest.keyClick(window, Qt.Key_2, Qt.AltModifier)        # and no shortcut acts behind it
+    QTest.keyClick(window, Qt.Key_3, Qt.AltModifier)        # and no shortcut acts behind it
     ui.wait()
     assert window.tab.id == 'structure' and t.watched
     QTest.keyClick(QApplication.focusWidget(), Qt.Key_Escape)
     ui.wait()
     assert not window.findChildren(welcome.Tour)
-    QTest.keyClick(window, Qt.Key_2, Qt.AltModifier)
+    QTest.keyClick(window, Qt.Key_3, Qt.AltModifier)
     ui.wait()
     assert window.tab.id == 'browse'
 

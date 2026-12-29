@@ -34,6 +34,10 @@ def panel(w):
 
 
 def words(w):
+    for _ in range(40):                                     # the panel follows the table a moment later
+        if not panel(w).timer.isActive() and not w.running:
+            break
+        ui.wait(25)
     return [x.text() for x in panel(w).findChildren(QLabel)]
 
 

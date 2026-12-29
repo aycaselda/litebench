@@ -3,13 +3,14 @@ import json
 from types import SimpleNamespace
 
 import pytest
-from litebench.core.database import Database
-from litebench.ui import dock as module
 from PySide6.QtCore import QPointF, Qt, QTimer
 from PySide6.QtGui import QImage
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QCheckBox, QComboBox, QFileDialog, QLabel, QPlainTextEdit, QTreeWidget
 from ui import click, close_window, find, in_dialog, open_window, shot, wait
+
+from litebench.core.database import Database
+from litebench.ui import dock as module
 
 PNG = bytes.fromhex('89504e470d0a1a0a0000000d4948445200000001000000010806000000 1f15c489 0000000d49444154789c6360f8cfc0f01f0005000 1ff89993d1d 0000000049454e44ae426082'.replace(' ', ''))
 
@@ -55,12 +56,20 @@ def run(window, sql):
     wait()
 
 
-def test_the_six_tabs_fit_in_one_row(window, dock):
-    buttons = list(dock.tabs.values())
-    assert [b.text() for b in buttons] == ['Edit Cell', 'Plot', 'SQL Log', 'Schema', 'History', 'Summary']
-    assert dock.minimumSizeHint().width() <= 330 and len({b.y() for b in buttons}) == 1
-    assert all(b.width() >= b.bold_width * 13 / 15 for b in buttons)
-    assert all(a.geometry().right() < b.geometry().left() for a, b in zip(buttons, buttons[1:]))
+def test_the_strip_at_the_edge_opens_and_closes_the_panel(window, dock):
+    buttons = dock.tabs
+    assert [b.accessibleName() for b in buttons.values()] == ['Edit Cell', 'Plot', 'SQL Log', 'Schema', 'History', 'Summary']
+    assert dock.minimumSizeHint().width() <= 330 and all(b.width() >= b.sizeHint().width() - 8 for b in buttons.values())
+    buttons['log'].click()
+    assert dock.isVisible() and dock.current == 'log' and dock.heading.text() == 'SQL Log'
+    buttons['log'].click()
+    assert not dock.isVisible() and dock.bar.isVisible() and not buttons['log'].isChecked()
+    buttons['schema'].click()
+    assert dock.isVisible() and dock.current == 'schema'
+    dock.close_button.click()
+    assert not dock.isVisible() and not window.prefs['sidePanel']
+    window.show_tab('diagram')
+    assert not dock.bar.isVisible()
 
 
 def test_show_opens_a_hidden_panel(window, dock):
@@ -68,8 +77,8 @@ def test_show_opens_a_hidden_panel(window, dock):
     dock.set_cell({'value': 'x', 'label': 'l', 'apply': None})
     assert not dock.isVisible() and dock.stale
     dock.show('history')
-    assert dock.isVisible() and window.prefs['panel'] and dock.current == 'history' and dock.tabs['history'].isChecked()
-    click(dock, 'Edit Cell')
+    assert dock.isVisible() and window.prefs['sidePanel'] and dock.current == 'history' and dock.tabs['history'].isChecked()
+    click(dock.bar, 'Edit Cell')
     assert text(dock).toPlainText() == 'x'
 
 

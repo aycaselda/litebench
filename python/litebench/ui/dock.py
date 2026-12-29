@@ -17,7 +17,7 @@ import shiboken6
 from PySide6.QtCore import QBuffer, QMimeData, QPointF, QRectF, QSize, Qt, QUrl
 from PySide6.QtGui import QDesktopServices, QFont, QImage, QPainter, QPainterPath, QPen, QPixmap, QTextCursor
 from PySide6.QtSvg import QSvgGenerator
-from PySide6.QtWidgets import QAbstractItemView, QApplication, QFileDialog, QFrame, QHBoxLayout, QHeaderView, QLabel, QPlainTextEdit, QSizePolicy, QToolTip, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QAbstractItemView, QApplication, QFileDialog, QFrame, QHeaderView, QLabel, QPlainTextEdit, QSizePolicy, QToolButton, QToolTip, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget
 
 from ..core.database import Database, text_of
 from ..core.i18n import T
@@ -25,7 +25,7 @@ from ..core.sqltext import from_hex
 from . import theme
 from .execute import Colors, plain_name, print_text, raw_text, save_as
 from .grid import image_type
-from .widgets import ERRORS, Dialog, Flow, Shortcut, button, check, column, copy_text, field, label, scroll, select, tab_button
+from .widgets import ERRORS, Dialog, Flow, Shortcut, button, check, column, copy_text, field, label, row, scroll, select
 
 SHOWN = 200_000                                             # longer values show only their beginning: Qt lays out every line at once
 SERIES = ['brick', 'blue', 'ochre', 'leaf', 'plum']
@@ -191,7 +191,7 @@ class Chart(QWidget):
     def __init__(self, columns, rows, plot):
         super().__init__()
         self.columns, self.rows, self.plot, self.marks, self.picture, self.key = columns, rows, plot, [], None, None
-        self.setFixedHeight(260)
+        self.setFixedHeight(260)                           # Execute SQL lets it grow
         self.setMinimumWidth(240)
         self.setMouseTracking(True)
         self.setAccessibleName(T('{0} by {1}', ', '.join(plot['ys']), plot['x']))
@@ -267,7 +267,7 @@ class Chart(QWidget):
 
     def paintEvent(self, event):
         """The drawing is kept as a picture: with very many points painting takes a moment."""
-        key = self.width(), theme.dark, self.devicePixelRatioF()
+        key = self.width(), theme.dark, self.devicePixelRatioF(), self.height()
         if key != self.key:
             self.key, self.picture = key, QPixmap(self.size() * key[2])
             self.picture.setDevicePixelRatio(key[2])
@@ -343,26 +343,40 @@ class Dock(QFrame):
         self.mode, self.wrap, self.pretty = 'auto', True, True
         self.plot = {'x': '', 'ys': [], 'type': 'bar', 'shape': 'circle'}
         self.log_filter, self.insert_as, self.unfolded, self.summary, self.log_view, self.stale = 'all', 'name', set(), None, None, True
-        bar = QWidget()
-        bar.setObjectName('dockTabs')
-        bar.setAttribute(Qt.WA_StyledBackground)
-        bar.setAccessibleName(T('Side panel'))
-        tabs = QHBoxLayout(bar)
-        tabs.setContentsMargins(3, 4, 3, 0)
-        tabs.setSpacing(0)
+        self.bar = QWidget()                                # stands at the right edge of the window, also while the panel is closed
+        self.bar.setObjectName('dockTabs')
+        self.bar.setAttribute(Qt.WA_StyledBackground)
+        self.bar.setAccessibleName(T('Side panel'))
+        tabs = QVBoxLayout(self.bar)
+        tabs.setContentsMargins(6, 12, 0, 0)
+        tabs.setSpacing(2)
         self.tabs = {}
+        short = dict(cell=T('Cell'), plot=T('Plot'), log=T('Log'), schema=T('Schema'), history=T('History'), summary=T('Summary'))
+        icons = dict(cell='cell', plot='chart', log='log', schema='structure', history='history', summary='summary')
         for name, text in self.TABS:
-            b = self.tabs[name] = tab_button(T(text), lambda name=name: self.show(name))
-            b.setMinimumWidth(math.ceil(b.bold_width * 13 / 15) + 2)        # this row is set in 13 px, tab_button measures 15
-            b.setStyleSheet('padding: 0;')
-            tabs.addWidget(b, 1)
+            b = self.tabs[name] = QToolButton()
+            b.setText(short[name])
+            b.setAccessibleName(T(text))
+            b.setToolTip(T(text) if T(text) != short[name] else '')
+            b.setToolButtonStyle(Qt.ToolButtonTextUnderIcon)
+            b.setCheckable(True)
+            b.setCursor(Qt.PointingHandCursor)
+            b.setFocusPolicy(Qt.StrongFocus)
+            b.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+            b.clicked.connect(lambda *_, name=name: self.toggle(name))
+            theme.set_icon(b, icons[name], 'mute', 18)
+            tabs.addWidget(b)
+        tabs.addStretch(1)
+        self.bar.setFixedWidth(max(66, max(b.fontMetrics().horizontalAdvance(b.text()) for b in self.tabs.values()) + 16))
+        self.heading = label('', 'h3', wrap=False)
+        self.close_button = button('', lambda: window.show_panel(False), 'plain', T('Close the side panel'), 'closePanel', 'close')
         self.body = column(gap=10, margins=12)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(0)
-        layout.addWidget(bar)
+        layout.addWidget(row(self.heading, 'stretch', self.close_button, margins=(12, 8, 6, 0)))
         layout.addWidget(scroll(self.body), 1)
-        self._mark()
+        self.mark()
 
     # ---------------------------------------------------------------- what the other screens call
 
@@ -372,10 +386,17 @@ class Dock(QFrame):
             super().show()
             return
         self.current = name
-        self._mark()
-        if not self.prefs['panel']:
+        self.mark()
+        if not self.prefs['sidePanel']:
             self.app.show_panel(True)
         self._draw()
+
+    def toggle(self, name):
+        """A click at the edge: opens that page, or closes the panel when it is already there."""
+        if self.prefs['sidePanel'] and self.current == name:
+            self.app.show_panel(False)
+        else:
+            self.show(name)
 
     def set_cell(self, cell):
         """cell: None, or an object or dictionary with value, label and apply (None for a value that cannot be changed)"""
@@ -412,9 +433,11 @@ class Dock(QFrame):
 
     # ---------------------------------------------------------------- building a tab
 
-    def _mark(self):
+    def mark(self):
         for n, b in self.tabs.items():
-            b.setChecked(n == self.current)
+            b.setChecked(n == self.current and self.prefs['sidePanel'])
+            theme.set_icon(b, b.property('iconName'), 'brick' if b.isChecked() else 'mute', 18)
+        self.heading.setText(T(dict(self.TABS)[self.current]))
 
     def showEvent(self, event):
         super().showEvent(event)

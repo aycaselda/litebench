@@ -198,24 +198,13 @@ class Tools(Tab):
         self.current, self.profile_table, self.query, self.searched, self.other, self.forward = 'review', None, None, '', None, True
         self.buttons = {}
         for name, text in self.LIST:
-            self.buttons[name] = b = button(text, lambda name=name: self.open(name), 'choice', name='tool-' + name, checkable=True)
-            b.setStyleSheet('QPushButton:!focus { border-color: transparent; }')
-        side = scroll(column(*self.buttons.values(), gap=2, margins=(8, 12, 8, 12), stretch=True))
-        side.setFixedWidth(max(196, max(b.sizeHint().width() for b in self.buttons.values()) + 30))
-        side.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
-        side.setAccessibleName(T('Tools'))
-        line = QFrame()
-        line.setProperty('role', 'line')
-        line.setFixedWidth(1)
-        line.setStyleSheet('max-height: 100000px;')
+            self.buttons[name] = button(text, lambda name=name: self.open(name), 'nav', name='tool-' + name, checkable=True)     # the window puts them into its menu
         self.page = column(gap=12, margins=(18, 16, 18, 16))
         self.area = scroll(self.page)
         layout = QHBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(0)
-        for w in (side, line, self.area):
-            layout.addWidget(w)
-        layout.setStretchFactor(self.area, 1)
+        layout.addWidget(self.area)
 
     @property
     def db(self):
@@ -232,11 +221,10 @@ class Tools(Tab):
         """Shows a page of LIST."""
         same = self.current == name
         self.current = name
-        for n, b in self.buttons.items():
-            b.setChecked(n == name)
         if self.app.tab is not self:
             self.app.show_tab('tools')                      # comes back here through refresh()
             return
+        self.app.mark_rail()
         focus, at = QApplication.focusWidget(), self.area.verticalScrollBar().value()
         focus = focus.objectName() if focus and self.page.isAncestorOf(focus) else ''
         try:
@@ -320,7 +308,8 @@ class Tools(Tab):
         db = self.db
         attached = label(T('Changes in attached databases are not listed here.'), 'hint') if db.attached else None
         if not db.pending:
-            return [label(T('Nothing is pending. After you change something, this page shows every added, changed and removed row before you write it.'))]
+            return [label(T('Nothing is pending. After you change something, this page shows every added, changed and removed row before you write it.')),
+                    Flow(button(T('Browse Data'), lambda: self.app.show_tab('browse'), icon='table'), button(T('Compare with another file'), lambda: self.open('compare'), icon='compare'))]
         before = Database(db.baseline)
         try:
             d = self._compare(before, db)

@@ -149,3 +149,41 @@ def test_turkish(tmp_path):
     finally:
         ui.close_window(w)
         i18n.use('en')
+
+
+def test_menus_open_when_the_mouse_is_released(window):
+    """A menu that is open at the moment of the release is closed at once by Qt in a window without the frame of Windows."""
+    from PySide6.QtCore import QPoint, Qt
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QToolButton
+    buttons = [b for b in window.findChildren(QToolButton) if b.menu()]
+    assert len(buttons) >= 10
+    for button in buttons:
+        window.show_tab(next((name for name, tab in window.tabs.items() if tab.isAncestorOf(button)), window.tab.id))
+        if not button.isVisible() or not button.isEnabled():
+            continue
+        menu, at = button.menu(), button.rect().center()
+        QTest.mousePress(button, Qt.LeftButton, Qt.NoModifier, at)
+        ui.wait(20)
+        assert not menu.isVisible(), button.text()
+        QTimer.singleShot(150, menu.close)
+        QTest.mouseRelease(button, Qt.LeftButton, Qt.NoModifier, at)
+        opened = []
+        menu.aboutToShow.connect(lambda opened=opened: opened.append(1))
+        ui.wait(300)
+        assert opened, button.text()
+        menu.close()
+    QTest.mousePress(window.database_menu, Qt.LeftButton)       # pressed, but let go somewhere else
+    QTest.mouseRelease(window.database_menu, Qt.LeftButton, Qt.NoModifier, QPoint(-30, 200))
+    ui.wait(60)
+    assert not window.database_menu.menu().isVisible()
+
+
+def test_cancelled_save_keeps_undo(window, monkeypatch):
+    monkeypatch.setattr(app.QFileDialog, 'getSaveFileName', lambda *a, **k: ('', ''))
+    window.db.update_cell(window.db.describe('books'), [1], 'title', 'x')
+    window.changed()
+    window.write_button.click()
+    assert window.dirty and window.undo_button.isEnabled() and window.revert_button.isEnabled()
+    window.undo_button.click()
+    assert window.db.value('SELECT title FROM books WHERE id = 1') == 'İnce Memed'

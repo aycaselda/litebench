@@ -4,3 +4,5 @@ __pycache__/
 build/
 dist/
 *.spec
+# the address and password of the ask service
+litebench/data/assistant.json

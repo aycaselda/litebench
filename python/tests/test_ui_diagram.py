@@ -1,14 +1,15 @@
 import xml.etree.ElementTree as ET
 
 import pytest
-from litebench.core import analysis
-from litebench.core.database import Database
-from litebench.ui import diagram, structure
 from PySide6.QtCore import QEvent, QPoint, QPointF, Qt
 from PySide6.QtGui import QImage, QMouseEvent, QWheelEvent
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QComboBox, QDialog, QLabel
-from ui import click, close_window, in_dialog, open_window, wait
+from ui import choose, click, close_window, find, in_dialog, open_window, wait
+
+from litebench.core import analysis
+from litebench.core.database import Database
+from litebench.ui import diagram, structure
 
 
 @pytest.fixture
@@ -161,8 +162,8 @@ def test_keyboard(window, monkeypatch):
 def test_save(window, tmp_path, monkeypatch):
     tab = window.tabs['diagram']
     monkeypatch.setattr(diagram.QFileDialog, 'getSaveFileName', lambda parent, title, name, kinds: (str(tmp_path / name), ''))
-    click(tab, 'Save as SVG')
-    click(tab, 'Save as PNG')
+    choose(tab, 'Save', 'Save as SVG')
+    choose(tab, 'Save', 'Save as PNG')
     svg = (tmp_path / 'diagram.svg').read_text(encoding='utf-8')
     words = {(e.text or '').strip() for e in ET.fromstring(svg).iter() if e.tag.endswith('text')}
     assert {'members', 'book_id', 'integer'} <= words
@@ -187,4 +188,4 @@ def test_print(window, tmp_path, monkeypatch):
 def test_empty_database(window):
     window.replace(Database)
     tab = window.tabs['diagram']
-    assert tab.empty.isVisible() and not tab.view.isVisible() and tab.empty.text() == 'There is no table yet.'
+    assert tab.empty.isVisible() and not tab.view.isVisible() and find(tab, 'Create Table').isEnabled()

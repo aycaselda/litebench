@@ -4,13 +4,14 @@ import sqlite3
 from pathlib import Path
 
 import pytest
-from litebench.core import xlsx
-from litebench.core.database import Database
-from litebench.ui import execute
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QFileDialog, QTabBar
 from ui import choose, click, close_window, find, in_dialog, open_window, shot, wait
+
+from litebench.core import xlsx
+from litebench.core.database import Database
+from litebench.ui import execute
 
 ENDLESS = 'WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM c) '
 
@@ -253,7 +254,7 @@ def test_indent_comment_format(window, tab):
     QTest.keyClick(tab.input, Qt.Key_Tab)
     assert tab.input.text() == '  a\n\nb'
     write(tab, 'select a,b from t where x=1')
-    click(tab, 'Format')
+    choose(tab, 'Edit', 'Format')
     assert tab.input.text().startswith('SELECT a,\n  b\nFROM t')
 
 
@@ -275,21 +276,21 @@ def test_explain_and_index_advice(window, tab):
     window.db.query('INSERT INTO big WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM c LIMIT 3000) SELECT x, x FROM c')
     window.db.commit()
     write(tab, 'SELECT * FROM big WHERE a = 5')
-    click(tab, 'Explain Plan')
+    choose(tab, 'Speed', 'Explain Plan')
     assert tab.grid.rows == [('SCAN big',)] and 'SCAN reads the whole table' in tab.message.text()
 
     def create(d):
         shot(d, 'execute-advice')
         assert 'big (a)' in [b.text() for b in d.findChildren(execute.check('').__class__)]
         d.accept()
-    in_dialog(create, lambda: click(tab, 'Suggest Indexes'))
+    in_dialog(create, lambda: choose(tab, 'Speed', 'Suggest Indexes'))
     assert [o.name for o in window.db.objects() if o.type == 'index' and o.table == 'big'] == ['big_by_a'] and len(window.db.steps) == 1
-    in_dialog(lambda d: d.accept(), lambda: click(tab, 'Suggest Indexes'))
+    in_dialog(lambda d: d.accept(), lambda: choose(tab, 'Speed', 'Suggest Indexes'))
     write(tab, 'WITH x AS (SELECT 1) DELETE FROM big')
-    click(tab, 'Suggest Indexes')
+    choose(tab, 'Speed', 'Suggest Indexes')
     assert window.toasts[-1].text == 'Place the cursor in a SELECT statement.' and window.db.value('SELECT count(*) FROM big') == 3000
     write(tab, 'SELECT FROM')
-    click(tab, 'Explain Plan')
+    choose(tab, 'Speed', 'Explain Plan')
     assert tab.message.text().startswith('Line 1: near "FROM": syntax error.')
 
 
@@ -406,6 +407,7 @@ def test_a_long_script_stays_quick(window, tab):
 
 def test_everything_has_a_name(window, tab):
     from PySide6.QtWidgets import QAbstractButton
+    tab.run()
     unnamed = [b for b in tab.findChildren(QAbstractButton) if b.isVisible() and not (b.text() or b.accessibleName() or b.toolTip())]
     assert [b.metaObject().className() for b in unnamed] == ['QTableCornerButton']      # the empty corner of the grid
     assert find(tab, 'Execute All').property('kind') == 'primary'

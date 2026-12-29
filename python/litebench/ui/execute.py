@@ -14,7 +14,7 @@ from pathlib import Path
 from PySide6.QtCore import QEvent, QModelIndex, QPoint, QRect, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QFont, QFontMetrics, QPainter, QTextCursor, QTextDocument, QTextOption
 from PySide6.QtPrintSupport import QPrintDialog, QPrinter
-from PySide6.QtWidgets import QApplication, QDialog, QFileDialog, QListWidget, QListWidgetItem, QMenu, QPlainTextEdit, QSplitter, QStackedWidget, QStyle, QStyledItemDelegate, QTabBar, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QApplication, QDialog, QFileDialog, QListWidget, QListWidgetItem, QMenu, QPlainTextEdit, QSizePolicy, QSplitter, QStackedWidget, QStyle, QStyledItemDelegate, QTabBar, QVBoxLayout, QWidget
 
 from ..core import analysis, xlsx
 from ..core.csvtext import stringify
@@ -24,9 +24,10 @@ from ..core.i18n import T
 from ..core.sqltext import KEYWORDS, Statement, format_sql, ident, split_statements, tokenize
 from . import theme
 from .app import Tab
+from .assistant import AskBar
 from .grid import Grid, GridColumn
 from .prefs import home, write_file
-from .widgets import ERRORS, FindBar, Shortcut, ask, button, check, column, confirm, copy_text, field, fill_menu, from_qt, label, line_edit, menu_button, pager, row, set_kind, sql_block, to_qt, toolbar
+from .widgets import ERRORS, FindBar, Flow, Shortcut, ask, button, check, column, confirm, copy_text, field, fill_menu, from_qt, label, later, line_edit, menu_button, pager, replace_children, row, select, set_kind, sql_block, to_qt, toolbar
 from .widgets import SqlColors as Colors
 
 EXAMPLE = '''-- The five most borrowed books
@@ -366,6 +367,7 @@ class Editor:
 
     def clear(self):
         self.message, self.error, self.result, self.sql, self.offset = '', False, None, '', 0
+        self.failed = None                                  # the statement that failed in the last run and the message of SQLite
 
     def say(self, message, error=False):
         self.message, self.error = message, error
@@ -392,8 +394,50 @@ class EditorTabs(QTabBar):
 
 # ---------------------------------------------------------------- the tab
 
+class ResultChart(QWidget):
+    """The result as a picture, with its axes chosen from the columns. The side panel has the larger version with several series."""
+    MOST = 1000
+
+    def __init__(self, tab):
+        super().__init__()
+        self.tab, self.result, self.x, self.y, self.kind = tab, None, '', '', 'bar'
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(12, 6, 12, 8)
+        self.body = column(gap=8)
+        layout.addWidget(self.body)
+
+    def show_result(self, result):
+        from .dock import Chart  # dock.py needs this file
+        self.result, rows = result, result.rows[:self.MOST]
+        numeric = [n for i, n in enumerate(result.columns) if result.columns.index(n) == i and any(r[i] is not None for r in rows) and all(r[i] is None or isinstance(r[i], (int, float)) for r in rows)]
+        if not numeric:
+            replace_children(self.body, label(T('A chart needs a column with numbers. Try count(*) or sum() together with GROUP BY.')), 'stretch')
+            return
+        names = list(dict.fromkeys(result.columns))
+        if self.x not in names:
+            self.x = next((n for n in names if n not in numeric), names[0])
+        if self.y not in numeric:
+            self.y = next((n for n in reversed(numeric) if n != self.x), numeric[0])
+
+        def choose(key):
+            def change(value):
+                setattr(self, key, value)
+                later(self, lambda: self.show_result(self.result))
+            return change
+        chart = Chart(result.columns, rows, {'x': self.x, 'ys': [self.y], 'type': self.kind, 'shape': 'circle'})
+        chart.setMinimumHeight(170)
+        chart.setMaximumHeight(520)
+        chart.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
+        boxes = [field(T('X axis'), select(names, self.x, choose('x'), 'resultX')), field(T('Y axis'), select(numeric, self.y, choose('y'), 'resultY')),
+                 field(T('Type'), select([('bar', T('Bars')), ('line', T('Line')), ('point', T('Points'))], self.kind, choose('kind'), 'resultType'))]
+        more = label(T('The first {0} rows are drawn.', f'{self.MOST:,}'), 'hint') if len(result.rows) > self.MOST else None
+        replace_children(self.body, Flow(*boxes, gap=12), chart, more)
+        self.body.layout().setStretch(1, 1)
+
+
 class Execute(Tab):
     takes_focus = True
+
     def __init__(self, window):
         super().__init__(window)
         self.title = T('Execute SQL')
@@ -413,11 +457,13 @@ class Execute(Tab):
         window.installEventFilter(self)
 
     def _build(self):
-        self.run_button = button(T('Execute All'), self.run, 'primary', tip='Ctrl+Enter, F5', name='executeAll')
+        self.run_button = button(T('Execute All'), self.run, 'primary', tip='Ctrl+Enter, F5', name='executeAll', icon='play')
         self.tools = toolbar(
-            self.run_button, button(T('Execute Current'), lambda: self.run(True), 'quiet', tip=T('The statement at the cursor. Shift+F5')),
-            button(T('Explain Plan'), self.explain, 'quiet'), button(T('Suggest Indexes'), self.advise, 'quiet'), button(T('Format'), self.format, 'quiet'),
-            menu_button(T('Edit'), [(T('Find and replace'), lambda: self.find.open()), (T('Comment or uncomment'), lambda: self.input.comment()), (T('Query builder'), self.builder)]),
+            self.run_button, button(T('Execute Current'), lambda: self.run(True), 'quiet', tip=T('The statement at the cursor. Shift+F5'), icon='line'),
+            button(T('Ask'), lambda: self.asking.open(), 'quiet', tip=T('Write SQL from a question in plain words, or have SQL explained'), icon='ask'),
+            button(T('Step by Step'), self.steps, 'quiet', tip=T('Shows what each clause of the SELECT at the cursor does'), icon='steps'),
+            menu_button(T('Speed'), [(T('Explain Plan'), self.explain), (T('Suggest Indexes'), self.advise)]),
+            menu_button(T('Edit'), [(T('Format'), self.format), (T('Find and replace'), lambda: self.find.open()), (T('Comment or uncomment'), lambda: self.input.comment()), (T('Query builder'), self.builder)]),
             menu_button(T('File'), [(T('Open SQL file'), self.open_file), (T('Save SQL file'), self.save_file), (T('Rename editor'), self.rename), (T('Print SQL'), lambda: print_text(self.app, self.editor.name, self.editor.text))]),
             menu_button(T('Results'), [(T('Export as CSV'), lambda: self.export('csv')), (T('Export as Excel'), lambda: self.export('xlsx')), (T('Export as JSON'), lambda: self.export('json')),
                                        (T('Copy with column names'), lambda: self.copy('names')), (T('Save query as view'), self.save_view), (T('Print results'), self.print_results)]))
@@ -434,6 +480,8 @@ class Execute(Tab):
         self.new_button = button('+', self.new, 'plain', tip=T('New editor'))
         self.new_button.setAccessibleName(T('New editor'))
         self.find = FindBar(self.app, self.find_next, self.replace_one, self.replace_all, lambda: self.input.setFocus())
+        self.asking = AskBar(self)
+        self.fix_button = button(T('Suggest a fix'), self.asking.fix, icon='ask')
         self.stack = QStackedWidget()
         self.stack.setMinimumHeight(70)
         self.message = label('')
@@ -453,13 +501,23 @@ class Execute(Tab):
         self.split.setChildrenCollapsible(False)
         self.split.setHandleWidth(3)
         self.split.addWidget(self.stack)
-        self.split.addWidget(column(self.message, self.grid, gap=0))
+        self.as_table = button(T('Table'), lambda: self.show_as('table'), 'segment', checkable=True, icon='table')
+        self.as_chart = button(T('Chart'), lambda: self.show_as('chart'), 'segment', checkable=True, icon='chart')
+        self.shape = 'table'
+        self.head = row(self.message, self.fix_button, self.as_table, self.as_chart, gap=4, margins=(0, 0, 12, 0))
+        self.head.layout().setStretch(0, 1)
+        self.head.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Maximum)     # else a message alone would stand in the middle
+        self.chart = ResultChart(self)
+        self.blank = column(label(T('The result will stand here'), 'h3'), label(T('Write SQL above and press Execute All. Ctrl+Enter does the same. When text is selected, only that part runs.')),
+                            Flow(button(T('Build a query by clicking'), self.builder, icon='builder'), button(T('See how this query works'), self.steps, icon='steps'), gap=8), gap=10, margins=(12, 14, 12, 12), stretch=True)
+        self.split.addWidget(column(self.head, self.grid, self.chart, self.blank, gap=0))
+        self.split.widget(1).layout().addStretch(0)
         self.split.setStretchFactor(0, 0)
         self.split.setStretchFactor(1, 1)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(0)
-        for w in (self.tools, row(self.bar, self.new_button, 'stretch', gap=2, margins=(12, 6, 12, 0)), self.find):
+        for w in (self.tools, row(self.bar, self.new_button, 'stretch', gap=2, margins=(12, 6, 12, 0)), self.find, self.asking):
             layout.addWidget(w)
         layout.addWidget(self.split, 1)
         layout.addWidget(self.foot)
@@ -827,6 +885,7 @@ class Execute(Tab):
                 e.say(T('The query was stopped.'))
             else:
                 e.say(self._problem(last, x) + self._before(todo.index(last)), True)
+                e.failed = (last.sql, str(x))
             if last and e is self.editor and self.app.tab is self:
                 self.input.select(last.start, last.end)
         finally:
@@ -924,12 +983,30 @@ class Execute(Tab):
             old.deleteLater()
         if total > size:
             self.pages.addWidget(pager(e.offset, size, total, self.go))
-        self.foot.setVisible(bool(result))
+        chart = bool(result) and self.shape == 'chart'
+        self.fix_button.setVisible(bool(e.failed))
+        for w, on in ((self.foot, bool(result) and not chart), (self.head, bool(result or e.message)), (self.as_table, bool(result)), (self.as_chart, bool(result)), (self.grid, bool(result) and not chart), (self.chart, chart), (self.blank, not result and not e.message)):
+            w.setVisible(on)
+        self.as_table.setChecked(not chart)
+        self.as_chart.setChecked(chart)
+        if chart:
+            self.chart.show_result(result)
         self.app.dock.set_data(result.columns if result else [], rows, (lambda: result.rows) if total > size else None)
         if self.grid.cell:
             self.send_cell(*self.grid.cell)
         else:
             self.app.dock.set_cell(None)
+
+    def show_as(self, shape):
+        self.shape = shape
+        self.show_result()
+
+    def steps(self):
+        s = self.current_statement()
+        if s:
+            self.app.tabs['steps'].open(s.sql)
+        else:
+            self.app.toast(T('There is no SQL to run.'))
 
     def go(self, offset):
         self.editor.offset = offset

@@ -17,7 +17,7 @@ from .widgets import Dialog, Flow, button, check, field, label, line_edit, selec
 DEFAULTS = dict(theme='', nullText='NULL', symbolLimit=300, pageSize=200, filterDelay=250, wrapCells=False, images=False, gridSize=14, editorSize=14, tabSize=4, spaces=False,
                 complete=True, upperKeywords=True, foreignKeys=True, sqlOnOpen='', functions=[], language='en', recentFiles=10, fieldType='TEXT', wrapSql=False, sqlBeside=False, blobText='',
                 nullColor='', nullBack='', blobColor='', blobBack='', textColor='', textBack='', keywordColor='', stringColor='', numberColor='', commentColor='',
-                panel=True, recent=[], commands=[], welcomed=False)
+                sidePanel=False, rail=True, recent=[], commands=[], welcomed=False)
 
 
 def home():

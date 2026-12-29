@@ -23,6 +23,11 @@ Python 3.11 or newer. `python build.py` makes a Windows program that needs neith
 | Own SQL functions | written in JavaScript | written in Python |
 | Stop a query | not while changes are pending | reading queries always |
 | After a restart | the link to the file is lost | *Write Changes* still writes to the file |
+| First page | the structure of the database | **Home**: tables with their sizes, how they are connected, problems in the data, recent files |
+| Ways around | a row of tabs, tools in a second list | one menu at the left with everything; it can shrink to icons |
+| Learning SQL | exercises | exercises, and **How a query works** plays a `SELECT` clause by clause with the real rows |
+| Results | a table | a table or, with one click, a chart |
+| Help with SQL | hints for errors | the same, and **Ask**: a question in plain words becomes SQL ([server/README.md](server/README.md)) |
 | Size | 1.7 MB page, or Electron | PySide6 |
 
 The website cannot show this version, because a browser does not run Python.
@@ -34,12 +39,15 @@ The website cannot show this version, because a browser does not run Python.
    database.py       every operation on a database: pending changes as savepoints, undo, browse, import, dump
    ddl.py  sqltext.py  csvtext.py  xlsx.py  cipher.py      CREATE TABLE, SQL, CSV, Excel and the SQLCipher file format
    analysis.py       compare, data quality, search, index advice, sample rows, documentation, explained errors
+   steps.py          what each clause of a SELECT does to the rows
+   assistant.py      sends a question and the structure of the database to the ask service, never rows
    session.py        records pending actions, so that they can run again after a restart
    practice.py  practiceset.py  templates.py  summary.py  recordform.py  palette.py  i18n.py
  litebench/ui/       the screens, one file per tab or window
    app.py            the window: opening, saving, encrypting, long queries
    grid.py  widgets.py  theme.py  prefs.py                 data table, building blocks, colors, settings
  litebench/data/     sample database, templates, exercises, Turkish texts, typeface
+ server/             the ask service: holds the API key and answers all copies of the program
  tests/              python -m pytest tests
 ```
 
